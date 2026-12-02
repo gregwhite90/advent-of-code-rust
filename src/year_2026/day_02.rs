@@ -3,9 +3,20 @@ use crate::utils::Day;
 #[cfg(test)]
 const DAY: Day = crate::utils::Day { year: 2026, day: 2 };
 
-pub mod part_one {
-    use std::{cmp::Ordering, collections::HashMap};
+mod utils {
+    use std::collections::HashMap;
 
+    pub fn indices_map(input: &str) -> HashMap<char, usize> {
+        input.char_indices()
+            .map(|(idx, ch)| (ch, idx))
+            .collect()
+    }
+}
+
+pub mod part_one {
+    use std::cmp::Ordering;
+
+    use super::utils;
     use crate::utils::{io_utils, solution::{Answer, Solution}};
     #[derive(Debug, Default)]
     pub struct Soln {}
@@ -14,9 +25,7 @@ pub mod part_one {
         fn solve(&mut self, filename: &str) -> Answer {
 
             let waypoints = "roygbv";
-            let indices = waypoints.char_indices()
-                .map(|(idx, ch)| (ch, idx))
-                .collect::<HashMap<char, usize>>();
+            let indices = utils::indices_map(waypoints);
 
             let mut steps: usize = 0;
             let mut cur: char = 'r';
@@ -58,11 +67,13 @@ pub mod part_one {
 }
 
 pub mod part_two {
-    use std::{cmp::Ordering, collections::HashMap};
+    use std::cmp::Ordering;
 
     use itertools::Itertools;
 
-use crate::utils::{io_utils, solution::{Answer, Solution}};
+    use super::utils;
+
+    use crate::utils::{io_utils, solution::{Answer, Solution}};
     #[derive(Debug, Default)]
     pub struct Soln {}
 
@@ -71,18 +82,14 @@ use crate::utils::{io_utils, solution::{Answer, Solution}};
 
             // Depends on starting at 'r'. Could instead be done dynamically
             let waypoint_priorities = "rvbgyo";
-            let priority_indices = waypoint_priorities.char_indices()
-                .map(|(idx, ch)| (ch, idx))
-                .collect::<HashMap<char, usize>>();
+            let priority_indices = utils::indices_map(waypoint_priorities);
 
             let rearranged_program = io_utils::file_to_string(filename).chars().sorted_by_key(|ch|{
                 priority_indices.get(&ch).expect("Program contains unrecognized waypoint.")
             }).collect::<String>();
 
             let waypoints = "roygbv";
-            let indices = waypoints.char_indices()
-                .map(|(idx, ch)| (ch, idx))
-                .collect::<HashMap<char, usize>>();
+            let indices = utils::indices_map(waypoints);
 
             let mut steps: usize = 0;
             let mut cur: char = 'r';
