@@ -11,7 +11,7 @@ const DAY: Day = crate::utils::Day { year: 2018, day: 11 };
 */
 
 mod utils {
-    use std::{cmp, collections::HashMap, fmt::Display, i64};
+    use std::{cmp, collections::HashMap, fmt::Display};
 
     use itertools::iproduct;
 

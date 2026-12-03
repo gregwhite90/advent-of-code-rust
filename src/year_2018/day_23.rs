@@ -4,7 +4,7 @@ use crate::utils::Day;
 const DAY: Day = crate::utils::Day { year: 2018, day: 23 };
 
 mod utils {
-    use std::{cmp::{max, min, Ordering}, collections::BinaryHeap, isize};
+    use std::{cmp::{max, min, Ordering}, collections::BinaryHeap};
 
     use itertools::iproduct;
     use regex::Regex;
