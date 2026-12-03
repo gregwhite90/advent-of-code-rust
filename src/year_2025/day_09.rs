@@ -300,18 +300,53 @@ pub mod part_one {
 }
 
 pub mod part_two {
-    use crate::utils::solution::{Answer, Solution};
-    use super::utils::RestrictedTheater;
+    use geo::{Contains, Coord, CoordsIter, LineString, Polygon, Rect};
+    use itertools::Itertools;
+
+    use crate::utils::{io_utils, solution::{Answer, Solution}};
+    struct Rectangle {
+        rect: Rect<f64>,
+    }
+
+    impl Rectangle {
+        pub fn new(coords: Vec<Coord<f64>>) -> Self {
+            Self {
+                rect: Rect::new(coords[0], coords[1]),
+            }
+        }
+
+        pub fn area(&self) -> usize {
+            ((self.rect.width() + 1.0) * (self.rect.height() + 1.0)).round() as usize
+        }
+
+        pub fn contained_by(&self, polygon: &Polygon<f64>) -> bool {
+            polygon.contains(&self.rect)
+        }
+    }
 
     #[derive(Debug, Default)]
-    pub struct Soln {
-        theater: RestrictedTheater,
-    }
+    pub struct Soln {}
 
     impl Solution for Soln {
         fn solve(&mut self, filename: &str) -> Answer {
-            self.theater.parse_input_file(filename);
-            Answer::Usize(self.theater.largest_area())
+            let exterior: LineString<f64> = io_utils::file_to_lines(filename)
+                .map(|line| {
+                    let (x, y) = line.split_once(',').expect("Line is not comma-delimited coordinates.");
+                    (x.parse::<f64>().unwrap(), y.parse::<f64>().unwrap())
+                })
+                .collect();
+            let polygon = Polygon::new(exterior,vec![]);
+            let mut largest_area: usize = 0;
+                polygon.exterior()
+                    .coords_iter()
+                    .combinations(2)
+                    .map(|coords| Rectangle::new(coords))
+                    .for_each(|rectangle| {
+                        if rectangle.area() > largest_area && rectangle.contained_by(&polygon) {
+                            largest_area = rectangle.area()
+                        }
+                    });            
+            Answer::Usize(largest_area)
         }
     }
 
