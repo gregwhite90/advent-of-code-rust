@@ -1,0 +1,68 @@
+#[cfg(test)]
+use crate::utils::Day;
+#[cfg(test)]
+const DAY: Day = crate::utils::Day { year: 2026, day: 3 };
+
+pub mod part_one {
+    use std::collections::{HashMap, HashSet};
+
+    use itertools::Itertools;
+
+    use crate::utils::{io_utils, solution::{Answer, Solution}};
+    #[derive(Debug, Default)]
+    pub struct Soln {}
+
+    impl Solution for Soln {
+        fn solve(&mut self, filename: &str) -> Answer {
+            let mut trees: HashMap<usize, HashSet<usize>> = HashMap::new();
+            let mut squares: usize = 0;
+            io_utils::file_to_lines(filename).enumerate().for_each(|(row, line)| {
+                trees.insert(
+                    row,
+                    line.char_indices()
+                        .filter(|(_col, ch)| *ch == '#')
+                        .map(|(col, _ch)| col)
+                        .collect()
+                );
+            });
+            trees.iter().for_each(|(row, cols)| {
+                cols.iter().combinations(2).for_each(|col_combo| {
+                    let side = col_combo[0].abs_diff(*col_combo[1]);
+                    if let Some(bottom_cols) = trees.get(&(row + side)) {
+                        if col_combo.iter().all(|c| bottom_cols.contains(c)) {
+                            squares += 1;
+                        }
+                    }
+                });
+            });
+            Answer::Usize(squares)
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use test_case::test_case;
+        use crate::utils::{test_utils, solution::Answer};
+        use super::*;
+        use super::super::DAY;
+
+        #[test_case(1, Answer::Usize(1); "example_1")]
+        #[test_case(2, Answer::Usize(1); "example_2")]
+        #[test_case(3, Answer::Usize(1); "example_3")]
+        #[test_case(4, Answer::Usize(1); "example_4")]
+        #[test_case(5, Answer::Usize(2); "example_5")]
+        #[test_case(6, Answer::Usize(2); "example_6")]
+        #[test_case(7, Answer::Usize(2); "example_7")]
+        #[test_case(8, Answer::Usize(2); "example_8")]
+        #[test_case(9, Answer::Usize(5); "example_9")]
+        #[test_case(10, Answer::Usize(30); "example_10")]
+        fn examples_are_correct(example_key: u8, answer: Answer) {
+            test_utils::check_example_case(
+                &mut Soln::default(),
+                example_key,
+                answer,
+                &DAY,
+            );
+        }
+    }    
+}

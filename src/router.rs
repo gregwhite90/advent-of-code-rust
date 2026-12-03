@@ -1026,6 +1026,13 @@ fn get_solns(day: &Day) -> DailySolutions {
                 part_two: Some(Box::new(year_2026::day_02::part_two::Soln::default())),
             },
         ),
+        (
+            Day { year: 2026, day: 3 },
+            DailySolutions { 
+                part_one: Some(Box::new(year_2026::day_03::part_one::Soln::default())),
+                part_two: None,
+            },
+        ),
     ]);
     let daily_solns = match daily_solutions.remove(day) {
         Some(daily_solns) => daily_solns,
