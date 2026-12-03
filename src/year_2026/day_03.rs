@@ -66,3 +66,68 @@ pub mod part_one {
         }
     }    
 }
+
+pub mod part_two {
+    use std::collections::HashSet;
+
+    use crate::utils::{io_utils, solution::{Answer, Solution}};
+    #[derive(Debug, Default)]
+    pub struct Soln {}
+
+    impl Solution for Soln {
+        fn solve(&mut self, filename: &str) -> Answer {
+            let mut trees: HashSet<(usize, usize)> = HashSet::new();
+            let mut squares: usize = 0;
+            io_utils::file_to_lines(filename).enumerate().for_each(|(row, line)| {
+                trees.extend(
+                    line.char_indices()
+                        .filter(|(_col, ch)| *ch == '#')
+                        .map(|(col, _ch)| (row, col))
+                );
+            });
+            trees.iter().for_each(|coords| {
+                trees.iter()
+                    .filter(|coords_b| coords_b.0 >= coords.0 && coords_b.1 > coords.1 && coords != *coords_b)
+                    .for_each(|coords_b| {
+                        let delta_row = coords_b.0 - coords.0;
+                        let delta_col = coords_b.1 - coords.1;
+                        if 
+                            coords_b.1 >= delta_row
+                            && trees.contains(&(coords_b.0 + delta_col, coords_b.1 - delta_row))
+                            && coords_b.0 + delta_col >= delta_row
+                            && coords_b.1 - delta_row >= delta_col
+                            && trees.contains(&(coords_b.0 + delta_col - delta_row, coords_b.1 - delta_row - delta_col))
+                        {
+                            squares +=1;
+                        }
+                    });
+            });
+            Answer::Usize(squares)
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use test_case::test_case;
+        use crate::utils::{test_utils, solution::Answer};
+        use super::*;
+        use super::super::DAY;
+
+        #[test_case(11, Answer::Usize(1); "example_11")]
+        #[test_case(12, Answer::Usize(1); "example_12")]
+        #[test_case(13, Answer::Usize(1); "example_13")]
+        #[test_case(14, Answer::Usize(1); "example_14")]
+        #[test_case(15, Answer::Usize(6); "example_15")]
+        #[test_case(16, Answer::Usize(6); "example_16")]
+        #[test_case(17, Answer::Usize(5); "example_17")]
+        #[test_case(18, Answer::Usize(196); "example_18")]
+        fn examples_are_correct(example_key: u8, answer: Answer) {
+            test_utils::check_example_case(
+                &mut Soln::default(),
+                example_key,
+                answer,
+                &DAY,
+            );
+        }
+    }    
+}
