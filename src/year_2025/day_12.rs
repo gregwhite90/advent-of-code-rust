@@ -1,7 +1,7 @@
 #[cfg(test)]
 use crate::utils::Day;
 #[cfg(test)]
-const DAY: Day = crate::utils::Day { year: 2025, day: 12 };
+const _DAY: Day = crate::utils::Day { year: 2025, day: 12 };
 
 pub mod part_one {
     use lazy_static::lazy_static;
