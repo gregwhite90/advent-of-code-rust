@@ -1020,6 +1020,13 @@ fn get_solns(day: &Day) -> DailySolutions {
             },
         ),
         (
+            Day { year: 2025, day: 12 },
+            DailySolutions { 
+                part_one: Some(Box::new(year_2025::day_12::part_one::Soln::default())),
+                part_two: None,
+            },
+        ),
+        (
             Day { year: 2026, day: 1 },
             DailySolutions { 
                 part_one: Some(Box::new(year_2026::day_01::part_one::Soln::default())),
