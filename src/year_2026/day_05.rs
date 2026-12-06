@@ -63,11 +63,11 @@ mod utils {
 }
 
 pub mod part_one {
-    use std::{collections::HashSet, iter::repeat_n};
+    use std::{collections::HashSet, iter};
 
-use itertools::Itertools;
+    use itertools::Itertools;
 
-use crate::utils::{io_utils, solution::{Answer, Solution}};
+    use crate::utils::{io_utils, solution::{Answer, Solution}};
     use super::utils::Button;
 
     #[derive(Debug, Default)]
@@ -82,7 +82,7 @@ use crate::utils::{io_utils, solution::{Answer, Solution}};
             let mut cook_times: HashSet<u64> = HashSet::from([0]);
             // Inefficient, but likely needs to be revisited for part two anyway.
             (1..=3).for_each(|k| {
-                repeat_n(buttons.iter(), k)
+                iter::repeat_n(buttons.iter(), k)
                     .multi_cartesian_product()
                     .for_each(|btns| {
                         let mut val: u64 = 0;
@@ -102,6 +102,58 @@ use crate::utils::{io_utils, solution::{Answer, Solution}};
         use super::super::DAY;
 
         #[test_case(1, Answer::U64(4_268); "example_1")]
+        fn examples_are_correct(example_key: u8, answer: Answer) {
+            test_utils::check_example_case(
+                &mut Soln::default(),
+                example_key,
+                answer,
+                &DAY,
+            );
+        }
+    }    
+}
+
+pub mod part_two {
+    use std::collections::{HashSet, VecDeque};
+
+    use crate::utils::{io_utils, solution::{Answer, Solution}};
+    use super::utils::Button;
+
+    #[derive(Debug, Default)]
+    pub struct Soln {}
+
+    impl Solution for Soln {
+        fn solve(&mut self, filename: &str) -> Answer {
+            let max_digits: Option<usize> = Some(4);
+            let buttons: Vec<Button> = io_utils::file_to_string(filename)
+                .split(" ")
+                .map(|btn| Button::from(btn))
+                .collect();
+            let mut cook_times: HashSet<u64> = HashSet::from([0]);
+            let mut queue: VecDeque<u64> = VecDeque::from([0]);
+            while let Some(cur) = queue.pop_front() {
+                for btn in buttons.iter() {
+                    let candidate = btn.press(cur);
+                    if max_digits.is_some_and(|max_d| candidate.to_string().len() > max_d)
+                        || !cook_times.insert(candidate)
+                    {
+                        continue;
+                    }
+                    queue.push_back(candidate);
+                }
+            }
+            Answer::U64(cook_times.iter().sum())
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use test_case::test_case;
+        use crate::utils::{test_utils, solution::Answer};
+        use super::*;
+        use super::super::DAY;
+
+        #[test_case(1, Answer::U64(35_332_647); "example_1")]
         fn examples_are_correct(example_key: u8, answer: Answer) {
             test_utils::check_example_case(
                 &mut Soln::default(),
