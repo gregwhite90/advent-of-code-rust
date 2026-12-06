@@ -174,7 +174,7 @@ mod utils {
             Position { x, y, z }
         }
 
-        fn divide(&self) -> impl Iterator<Item = Self> {
+        fn divide(&self) -> impl Iterator<Item = Self> + use<> {
             let mid = self.midpoint();
             iproduct!(
                 [(self.min_x, mid.x), (mid.x + 1, self.max_x)], 
