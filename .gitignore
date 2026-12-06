@@ -1,5 +1,4 @@
 /target/
-/Cargo.lock
 *.DS_Store
 /input/*/*/input.txt
 /input/year_2023/day_21/test_examples/example_2.txt
