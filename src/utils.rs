@@ -81,7 +81,7 @@ pub mod io_utils {
     }
 
     /// Returns an iterator of strings over lines in file.
-    pub fn file_to_lines(filename: &str) -> impl Iterator<Item = String> {
+    pub fn file_to_lines(filename: &str) -> impl Iterator<Item = String> + use<> {
         read_lines(filename).expect("Should be able to open the file.")
             .map(|line| line.expect("Should be able to read the line."))
     }
