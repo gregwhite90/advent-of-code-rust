@@ -23,7 +23,7 @@ mod utils {
     }
 
     impl Rectangle {
-        pub fn iter_over_cells(&self) -> impl Iterator<Item = (usize, usize)> { 
+        pub fn iter_over_cells(&self) -> impl Iterator<Item = (usize, usize)> + use<> { 
             iproduct!(
                 self.top_left.x..=self.bottom_right.x,
                 self.top_left.y..=self.bottom_right.y
