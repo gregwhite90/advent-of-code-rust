@@ -7,6 +7,7 @@ mod utils {
     use std::collections::HashMap;
     use lazy_static::lazy_static;
     use regex::Regex;
+    use z3::{SatResult, Solver, ast::{Bool, Real}};
 
     use crate::utils::io_utils;
 
@@ -17,98 +18,138 @@ mod utils {
     }
 
     #[derive(Debug)]
-    enum LocationType {
-        Literal,
-        Relative(String, (i64, i64)),
-        Between(String, String),
-    }
-
-    #[derive(Debug)]
-    struct Location {
-        id: String,
-        location_type: LocationType,
-        coords: Option<(i64, i64)>,
-    }
-
-    impl Location {
-        fn from(input: &str) -> Self {
-            if let Some(caps) = LITERAL_RE.captures(input) {
-                let id = caps.name("id").unwrap().as_str().to_string();
-                let x = caps.name("x").unwrap().as_str().parse().unwrap();
-                let y = caps.name("y").unwrap().as_str().parse().unwrap();
-                let location_type = LocationType::Literal;
-                let coords = Some((x, y));
-                Self {
-                    id,
-                    location_type,
-                    coords,
-                }
-            } else if let Some (caps) = RELATIVE_RE.captures(input) {
-                let id = caps.name("id").unwrap().as_str().to_string();
-                let reference = caps.name("reference").unwrap().as_str().to_string();
-                let delta_x = caps.name("delta_x").unwrap().as_str().parse().unwrap();
-                let delta_y = caps.name("delta_y").unwrap().as_str().parse().unwrap();
-                let location_type = LocationType::Relative(reference, (delta_x, delta_y));
-                Self {
-                    id,
-                    location_type,
-                    coords: None,
-                }
-            } else {
-                let caps = BETWEEN_RE.captures(input).unwrap();
-                let id = caps.name("id").unwrap().as_str().to_string();
-                let ref_a = caps.name("ref_a").unwrap().as_str().to_string();
-                let ref_b = caps.name("ref_b").unwrap().as_str().to_string();
-                let location_type = LocationType::Between(ref_a, ref_b);
-                Self {
-                    id,
-                    location_type,
-                    coords: None,
-                }
-            }
-        }
-        
-        fn resolve(&mut self, coords: (i64, i64)) {
-            assert!(self.coords == None || self.coords == Some(coords));
-            self.coords = Some(coords);
-        }
+    enum Constraint {
+        /// id = reference + delta
+        Offset { id: String, reference: String, delta: (i64, i64) },
+        /// 2 * mid = a + b
+        Midpoint { mid: String, a: String, b: String },
     }
 
     #[derive(Debug, Default)]
     pub struct Locations {
-        locations: HashMap<String, Location>,
+        known: HashMap<String, (i64, i64)>,
+        constraints: Vec<Constraint>,
     }
 
     impl Locations {
         pub fn parse_input_file(&mut self, filename: &str) {
-            io_utils::file_to_lines(filename).for_each(|line| {
-                let location = Location::from(&line);
-                self.locations.insert(location.id.clone(), location);
-            })
+            io_utils::file_to_lines(filename).for_each(|line| self.parse_line(&line))
+        }
+
+        fn parse_line(&mut self, input: &str) {
+            if let Some(caps) = LITERAL_RE.captures(input) {
+                let id = caps.name("id").unwrap().as_str().to_string();
+                let x = caps.name("x").unwrap().as_str().parse().unwrap();
+                let y = caps.name("y").unwrap().as_str().parse().unwrap();
+                self.known.insert(id, (x, y));
+            } else if let Some(caps) = RELATIVE_RE.captures(input) {
+                let id = caps.name("id").unwrap().as_str().to_string();
+                let reference = caps.name("reference").unwrap().as_str().to_string();
+                let delta_x = caps.name("delta_x").unwrap().as_str().parse().unwrap();
+                let delta_y = caps.name("delta_y").unwrap().as_str().parse().unwrap();
+                self.constraints.push(Constraint::Offset { id, reference, delta: (delta_x, delta_y) });
+            } else {
+                let caps = BETWEEN_RE.captures(input).expect("Unrecognized input line.");
+                let mid = caps.name("id").unwrap().as_str().to_string();
+                let a = caps.name("ref_a").unwrap().as_str().to_string();
+                let b = caps.name("ref_b").unwrap().as_str().to_string();
+                self.constraints.push(Constraint::Midpoint { mid, a, b });
+            }
+        }
+
+        /// Repeatedly applies constraints, filling in any unknown location that can be
+        /// derived from known ones, until a full pass learns nothing new.
+        fn propagate(&mut self) {
+            loop {
+                let mut progress = false;
+                for c in &self.constraints {
+                    let get = |id: &String| self.known.get(id).copied();
+                    let found = match c {
+                        Constraint::Offset { id, reference, delta: (dx, dy) } => {
+                            match (get(id), get(reference)) {
+                                (None, Some((x, y))) => Some((id, (x + dx, y + dy))),
+                                (Some((x, y)), None) => Some((reference, (x - dx, y - dy))),
+                                _ => None,
+                            }
+                        },
+                        Constraint::Midpoint { mid, a, b } => match (get(mid), get(a), get(b)) {
+                            (None, Some(a), Some(b)) => Some((mid, ((a.0 + b.0) / 2, (a.1 + b.1) / 2))),
+                            (Some(m), None, Some(b)) => Some((a, (2 * m.0 - b.0, 2 * m.1 - b.1))),
+                            (Some(m), Some(a), None) => Some((b, (2 * m.0 - a.0, 2 * m.1 - a.1))),
+                            _ => None,
+                        },
+                    };
+                    if let Some((id, coords)) = found {
+                        self.known.insert(id.clone(), coords);
+                        progress = true;
+                    }
+                }
+                if !progress {
+                    break;
+                }
+            }
         }
 
         pub fn coordinates(&mut self, location_id: &str) -> (i64, i64) {
-            let locn = self.locations.get(location_id).expect("Unknown location ID.");
-            if let Some(coords) = locn.coords {
-                return coords;
-            }
-            let coords = match &locn.location_type {
-                LocationType::Literal => unreachable!("Literal location type must have Some coords."),
-                LocationType::Relative(reference, (delta_x, delta_y)) => {
-                    let (reference, delta_x, delta_y) = (reference.clone(), *delta_x, *delta_y);
-                    let (ref_x, ref_y) = self.coordinates(&reference);
-                    (ref_x + delta_x, ref_y + delta_y)
-                },
-                LocationType::Between(ref_a, ref_b) => {
-                    let (ref_a, ref_b) = (ref_a.clone(), ref_b.clone());
-                    let (ref_a_x, ref_a_y) = self.coordinates(&ref_a);
-                    let (ref_b_x, ref_b_y) = self.coordinates(&ref_b);
-                    ((ref_a_x + ref_b_x) / 2, (ref_a_y + ref_b_y) / 2)
-                },
+            self.propagate();
+            *self.known.get(location_id).expect("Location could not be resolved.")
+        }
+
+        /// Solves every constraint simultaneously with z3, for locations that local
+        /// propagation can't reach. Uses Real (not Int) variables: a few locations the
+        /// input never relies on are forced to half-integer coordinates, which would make
+        /// an all-integer model unsatisfiable. Panics unless the location is uniquely
+        /// determined and lands on integer coordinates.
+        pub fn coordinates_z3(&self, location_id: &str) -> (i64, i64) {
+            let mut vars: HashMap<String, (Real, Real)> = HashMap::new();
+            let mut var = |id: &str| -> (Real, Real) {
+                vars.entry(id.to_string())
+                    .or_insert_with(|| (
+                        Real::new_const(format!("{id}_x")),
+                        Real::new_const(format!("{id}_y")),
+                    ))
+                    .clone()
             };
-            self.locations.get_mut(location_id).unwrap().resolve(coords);
-            coords
-        }   
+            let int = |n: i64| Real::from_rational(n, 1);
+
+            let solver = Solver::new();
+            for (id, &(x, y)) in &self.known {
+                let (vx, vy) = var(id);
+                solver.assert(vx.eq(int(x)));
+                solver.assert(vy.eq(int(y)));
+            }
+            for constraint in &self.constraints {
+                match constraint {
+                    Constraint::Offset { id, reference, delta: (dx, dy) } => {
+                        let ((ix, iy), (rx, ry)) = (var(id), var(reference));
+                        solver.assert(ix.eq(rx + int(*dx)));
+                        solver.assert(iy.eq(ry + int(*dy)));
+                    },
+                    Constraint::Midpoint { mid, a, b } => {
+                        let ((mx, my), (ax, ay), (bx, by)) = (var(mid), var(a), var(b));
+                        solver.assert((mx * int(2)).eq(ax + bx));
+                        solver.assert((my * int(2)).eq(ay + by));
+                    },
+                }
+            }
+            assert_eq!(solver.check(), SatResult::Sat, "Constraints are contradictory.");
+
+            let (tx, ty) = var(location_id);
+            let model = solver.get_model().unwrap();
+            let x = model.eval(&tx, true).unwrap();
+            let y = model.eval(&ty, true).unwrap();
+
+            // Uniqueness: no other model may place the location anywhere else.
+            solver.assert(Bool::or(&[tx.ne(&x), ty.ne(&y)]));
+            assert_eq!(solver.check(), SatResult::Unsat, "Location is not uniquely determined.");
+
+            let to_int = |v: &Real| {
+                let (n, d) = v.as_rational().expect("Coordinate does not fit in i64.");
+                assert_eq!(d, 1, "Location is not at integer coordinates.");
+                n
+            };
+            (to_int(&x), to_int(&y))
+        }
     }
 }
 
@@ -146,4 +187,22 @@ pub mod part_one {
             );
         }
     }    
+}
+
+pub mod part_two {
+    use crate::utils::solution::{Answer, Solution};
+    use super::utils::Locations;
+
+    #[derive(Debug, Default)]
+    pub struct Soln {
+        locations: Locations,
+    }
+
+    impl Solution for Soln {
+        fn solve(&mut self, filename: &str) -> Answer {
+            self.locations.parse_input_file(filename);
+            let (x, y) = self.locations.coordinates_z3("X");
+            Answer::String(format!("{},{}", x, y))
+        }
+    }
 }
